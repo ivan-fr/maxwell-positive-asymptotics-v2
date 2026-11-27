@@ -1,0 +1,35 @@
+import MaxwellPositive
+
+#print axioms MaxwellPositive.hessHpq_trace_zero
+#print axioms MaxwellPositive.hasDerivAt_Hpq_x
+#print axioms MaxwellPositive.hasDerivAt_Hpq_y
+#print axioms MaxwellPositive.hasDerivAt_Hpq_z
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_x_x
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_x_y
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_x_z
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_y_x
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_y_y
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_y_z
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_z_x
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_z_y
+#print axioms MaxwellPositive.hasDerivAt_gradHpq_z_z
+#print axioms MaxwellPositive.laplacian_Hd_zero
+#print axioms MaxwellPositive.laplacian_HdEven_zero
+#print axioms MaxwellPositive.critPt_injective
+#print axioms MaxwellPositive.critPt_grad_zero
+#print axioms MaxwellPositive.critPt_hess_det_ne_zero
+#print axioms MaxwellPositive.critPtEven_injective
+#print axioms MaxwellPositive.critPtEven_grad_zero
+#print axioms MaxwellPositive.critPtEven_hess_det_ne_zero
+#print axioms MaxwellPositive.nestedH_rescale
+#print axioms MaxwellPositive.dft_decouple
+#print axioms MaxwellPositive.poly_eq_zero_of_double_roots
+#print axioms MaxwellPositive.spherical_submersion_dual_injective
+#print axioms MaxwellPositive.chargeCount_three
+#print axioms MaxwellPositive.critCount_eq_sum
+#print axioms MaxwellPositive.two_mul_chargeCount_le
+#print axioms MaxwellPositive.beats_linear_10n_at_21
+#print axioms MaxwellPositive.beats_linear_10n_all_ge_21
+#print axioms MaxwellPositive.asymptotic_constant_tendsto
+#print axioms MaxwellPositive.asymptotic_constant_all_n_tendsto
+#print axioms MaxwellPositive.beats_kintali_by_2621x

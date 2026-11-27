@@ -1,0 +1,21 @@
+[package]
+name = "maxwell-positive-asymptotics"
+version = "0.1.0"
+edition = "2024"
+authors = ["Ivan Besevic <ivan.besevic@edu.esiee-it.fr>"]
+license = "MIT"
+description = "Certified pure-Rust verifier (pandsysroots 0.34.0 + 768/1024-bit Pandrosion V31 projective radical enclosures + 3D Krawczyk) for exact-rational Pythagorean S^2 Coulomb realizations of H^(D) establishing M+_S2(n) >= (2*sqrt(2)/3 - o(1)) n^(3/2)"
+
+[dependencies]
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+pandsysroots = "0.34.0"
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

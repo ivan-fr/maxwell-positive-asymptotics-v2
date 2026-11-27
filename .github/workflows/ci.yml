@@ -1,0 +1,44 @@
+name: Verify Lean 4 & Rust Certification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lean4:
+    name: Lean 4.36.0 Formalization & Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4.36.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Fetch Mathlib cache
+        working-directory: lean
+        run: lake exe cache get
+      - name: Build MaxwellPositive
+        working-directory: lean
+        run: lake build MaxwellPositive
+      - name: Audit axioms & forbid sorry / native_decide
+        working-directory: lean
+        run: |
+          ! grep -rnE "\b(sorry|admit|axiom|native_decide)\b" MaxwellPositive/ MaxwellPositive.lean
+          AXIOMS=$(lake env lean check_axioms.lean)
+          echo "$AXIOMS"
+          ! echo "$AXIOMS" | grep -E "(sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler)"
+
+  rust:
+    name: Pure-Rust Pandrosion V31 + Krawczyk + pandsysroots Certifier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run unit tests (release)
+        working-directory: rust
+        run: cargo test --release -- --nocapture
+      - name: Run full certification binary
+        working-directory: rust
+        run: cargo run --release
