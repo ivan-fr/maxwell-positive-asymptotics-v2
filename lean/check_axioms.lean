@@ -33,3 +33,10 @@ import MaxwellPositive
 #print axioms MaxwellPositive.asymptotic_constant_tendsto
 #print axioms MaxwellPositive.asymptotic_constant_all_n_tendsto
 #print axioms MaxwellPositive.beats_kintali_by_2621x
+#print axioms MaxwellPositive.coulombKernel_harmonic
+#print axioms MaxwellPositive.coulombPotential_kelvinInv
+#print axioms MaxwellPositive.banach_persistence_3d
+#print axioms MaxwellPositive.gauss_legendre_spherical_design
+#print axioms MaxwellPositive.positive_s2_realize_nestedH
+#print axioms MaxwellPositive.coulomb_positive_s2_equilibria
+#print axioms MaxwellPositive.coulomb_positive_s2_beats_linear

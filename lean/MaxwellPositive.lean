@@ -1,3 +1,6 @@
 import MaxwellPositive.ComplexHarmonicLattice
 import MaxwellPositive.SphericalSubmersion
 import MaxwellPositive.AsymptoticBound
+import MaxwellPositive.Coulomb3D
+import MaxwellPositive.GaussLegendreDesign
+import MaxwellPositive.CoulombEndToEnd
