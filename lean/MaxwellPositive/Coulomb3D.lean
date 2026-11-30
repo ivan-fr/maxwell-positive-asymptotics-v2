@@ -75,6 +75,15 @@ def IsCoulombEquilibrium {n : ℕ} (a : Fin n → Fin 3 → ℝ) (q : Fin n → 
     (x : Fin 3 → ℝ) : Prop :=
   (∀ j : Fin n, x ≠ a j) ∧ (∀ i : Fin 3, grad3D (coulombPotential a q) x i = 0)
 
+/-- `x ∈ ℝ³` is an isolated electrostatic equilibrium of the literal 3D Coulomb potential `V`:
+    `∇V(x) = 0`, `x` is away from all charges, and there exists an open ball `Metric.ball x r`
+    (`r > 0`) containing no other equilibrium of `V`. -/
+def IsIsolatedCoulombEq {n : ℕ} (a : Fin n → Fin 3 → ℝ) (q : Fin n → ℝ)
+    (x : Fin 3 → ℝ) : Prop :=
+  IsCoulombEquilibrium a q x ∧
+  ∃ r : ℝ, 0 < r ∧ ∀ y ∈ Metric.ball x r, y ≠ x →
+    ∃ i : Fin 3, grad3D (coulombPotential a q) y i ≠ 0
+
 /-- `x ∈ ℝ³` is a strictly nondegenerate equilibrium (`∇V(x) = 0`, `det Hess V(x) ≠ 0`)
     of the literal 3D Coulomb potential `V`. -/
 def IsNondegenerateCoulombEq {n : ℕ} (a : Fin n → Fin 3 → ℝ) (q : Fin n → ℝ)
@@ -1868,6 +1877,151 @@ theorem smooth_banach_persistence_local
             (mul_le_mul_of_nonneg_left (min_le_right _ _) (le_of_lt hM_pos)) (by norm_num)
       _ = ρ / 2 := by field_simp [ne_of_gt hM_pos]; ring
 
+/-! ## Section 7: Nondegenerate 3D Coulomb Equilibria Are Literally Isolated -/
 
+private lemma continuous_sqDist3_left_c3d (c : Fin 3 → ℝ) :
+    Continuous (fun z : Fin 3 → ℝ => sqDist3 z c) := by
+  unfold sqDist3
+  exact ((((continuous_apply 0).sub continuous_const).pow 2).add
+    (((continuous_apply 1).sub continuous_const).pow 2)).add
+    (((continuous_apply 2).sub continuous_const).pow 2)
+
+private lemma continuous_dist3_left_c3d (c : Fin 3 → ℝ) :
+    Continuous (fun z : Fin 3 → ℝ => dist3 z c) :=
+  Real.continuous_sqrt.comp (continuous_sqDist3_left_c3d c)
+
+private lemma continuousAt_coulombKernelHess_c3d {c x : Fin 3 → ℝ} (hne : x ≠ c) (i l : Fin 3) :
+    ContinuousAt (fun z : Fin 3 → ℝ => coulombKernelHess c z i l) x := by
+  unfold coulombKernelHess
+  have hnum : ContinuousAt
+      (fun z : Fin 3 → ℝ => 3 * (z i - c i) * (z l - c l) - (if i = l then sqDist3 z c else 0)) x := by
+    have h1 : Continuous (fun z : Fin 3 → ℝ => 3 * (z i - c i) * (z l - c l)) :=
+      (continuous_const.mul ((continuous_apply i).sub continuous_const)).mul
+        ((continuous_apply l).sub continuous_const)
+    have h2 : Continuous (fun z : Fin 3 → ℝ => if i = l then sqDist3 z c else 0) := by
+      split_ifs
+      · exact continuous_sqDist3_left_c3d c
+      · exact continuous_const
+    exact (h1.sub h2).continuousAt
+  have hden : ContinuousAt (fun z : Fin 3 → ℝ => (dist3 z c) ^ 5) x :=
+    ((continuous_dist3_left_c3d c).pow 5).continuousAt
+  exact hnum.div hden (pow_ne_zero 5 (ne_of_gt (dist3_pos_of_ne hne)))
+
+private lemma continuousAt_coulombPotentialHess_c3d {n : ℕ} (a : Fin n → Fin 3 → ℝ) (q : Fin n → ℝ)
+    {x : Fin 3 → ℝ} (hne : ∀ j, x ≠ a j) (i l : Fin 3) :
+    ContinuousAt (fun z : Fin 3 → ℝ => coulombPotentialHess a q z i l) x := by
+  unfold coulombPotentialHess
+  simp only [Matrix.of_apply]
+  have hgen : ∀ S : Finset (Fin n),
+      ContinuousAt (fun z : Fin 3 → ℝ => ∑ j ∈ S, q j * coulombKernelHess (a j) z i l) x := fun S => by
+    classical
+    induction S using Finset.induction_on with
+    | empty => simpa using continuousAt_const
+    | @insert j s hj ih =>
+      have hfn : (fun z : Fin 3 → ℝ => ∑ r ∈ insert j s, q r * coulombKernelHess (a r) z i l) =
+          (fun z => q j * coulombKernelHess (a j) z i l + ∑ r ∈ s, q r * coulombKernelHess (a r) z i l) :=
+        funext fun z => Finset.sum_insert hj
+      rw [hfn]
+      exact (continuousAt_const.mul (continuousAt_coulombKernelHess_c3d (hne j) i l)).add ih
+  exact hgen Finset.univ
+
+/-- **Non-Degeneracy Implies Strict Isolation for Literal 3D Coulomb Equilibria**:
+    Every strictly nondegenerate equilibrium `x` of `coulombPotential a q` (`∇V(x) = 0`,
+    `det Hess V(x) ≠ 0`, `∀ j, x ≠ a j`) is literally isolated in `ℝ³`: there exists `r > 0`
+    such that no `y ∈ Metric.ball x r` with `y ≠ x` satisfies `∇V(y) = 0`. -/
+theorem IsNondegenerateCoulombEq.isIsolated {n : ℕ} {a : Fin n → Fin 3 → ℝ} {q : Fin n → ℝ}
+    {x : Fin 3 → ℝ} (h : IsNondegenerateCoulombEq a q x) :
+    IsIsolatedCoulombEq a q x := by
+  refine ⟨h.1, ?_⟩
+  have hne_x : ∀ j : Fin n, x ≠ a j := h.1.1
+  have hG0 : ∀ i : Fin 3, coulombPotentialGrad a q x i = 0 := fun i => by
+    rw [← grad3D_coulombPotential a q hne_x i]; exact h.1.2 i
+  have hdet : Matrix.det (coulombPotentialHess a q x) ≠ 0 := by
+    rw [← hess3D_coulombPotential a q hne_x]; exact h.2
+  let B₀ : Matrix (Fin 3) (Fin 3) ℝ := (coulombPotentialHess a q x)⁻¹
+  have hBmul : B₀ * coulombPotentialHess a q x = 1 :=
+    Matrix.nonsing_inv_mul _ (isUnit_iff_ne_zero.mpr hdet)
+  have hcont_dev : ∀ i k : Fin 3,
+      ContinuousAt (fun z => (1 - B₀ * coulombPotentialHess a q z) i k) x := by
+    intro i k
+    have hsum : ContinuousAt (fun z => ∑ j : Fin 3, B₀ i j * coulombPotentialHess a q z j k) x := by
+      simp_rw [Fin.sum_univ_three]
+      exact ((continuousAt_const.mul (continuousAt_coulombPotentialHess_c3d a q hne_x 0 k)).add
+        (continuousAt_const.mul (continuousAt_coulombPotentialHess_c3d a q hne_x 1 k))).add
+        (continuousAt_const.mul (continuousAt_coulombPotentialHess_c3d a q hne_x 2 k))
+    have hfun : (fun z => (1 - B₀ * coulombPotentialHess a q z) i k) =
+        (fun z => (1 : Matrix (Fin 3) (Fin 3) ℝ) i k -
+          ∑ j : Fin 3, B₀ i j * coulombPotentialHess a q z j k) := by
+      ext z; simp [Matrix.sub_apply, Matrix.mul_apply]
+    rw [hfun]
+    exact continuousAt_const.sub hsum
+  have hval0 : ∀ i k : Fin 3, (1 - B₀ * coulombPotentialHess a q x) i k = 0 := fun i k => by
+    simp [hBmul]
+  have hev_dev : ∀ᶠ z in nhds x, ∀ i k : Fin 3,
+      |(1 - B₀ * coulombPotentialHess a q z) i k| < 1 / 6 := by
+    rw [Filter.eventually_all]; intro i
+    rw [Filter.eventually_all]; intro k
+    exact (hcont_dev i k).abs.eventually
+      (Iio_mem_nhds (by dsimp only; rw [hval0 i k, abs_zero]; norm_num))
+  have hev_ne : ∀ᶠ z in nhds x, ∀ j : Fin n, z ≠ a j := by
+    rw [Filter.eventually_all]; intro j
+    exact continuousAt_id.eventually_ne (hne_x j)
+  have hev : ∀ᶠ z in nhds x,
+      (∀ j : Fin n, z ≠ a j) ∧
+      (∀ i k : Fin 3, |(1 - B₀ * coulombPotentialHess a q z) i k| < 1 / 6) :=
+    hev_ne.and hev_dev
+  rw [Metric.eventually_nhds_iff] at hev
+  obtain ⟨r₀, hr₀_pos, hr₀⟩ := hev
+  let r : ℝ := r₀ / 2
+  have hr_pos : 0 < r := half_pos hr₀_pos
+  refine ⟨r, hr_pos, fun y hy hne => ?_⟩
+  by_contra hall
+  push Not at hall
+  have hball_sub : ∀ z ∈ Metric.closedBall x r,
+      (∀ j : Fin n, z ≠ a j) ∧
+      (∀ i k : Fin 3, |(1 - B₀ * coulombPotentialHess a q z) i k| ≤ 1 / 6) := fun z hz => by
+    have hd : dist z x < r₀ := lt_of_le_of_lt (Metric.mem_closedBall.mp hz) (half_lt_self hr₀_pos)
+    exact ⟨(hr₀ hd).1, fun i k => le_of_lt ((hr₀ hd).2 i k)⟩
+  let F : (Fin 3 → ℝ) → (Fin 3 → ℝ) := fun z => z - B₀.mulVec (coulombPotentialGrad a q z)
+  have hcoord_lip : ∀ i : Fin 3, |F y i - F x i| ≤ (1 / 2 : ℝ) * dist y x := fun i => by
+    have hderiv : ∀ z ∈ Metric.closedBall x r, ∀ k : Fin 3,
+        HasDerivAt (fun s => F (Function.update z k s) i)
+          ((1 - B₀ * coulombPotentialHess a q z) i k) (z k) := by
+      intro z hz k
+      have hne_z := (hball_sub z hz).1
+      have h1 : HasDerivAt (fun s => Function.update z k s i) (if i = k then 1 else 0) (z k) := by
+        by_cases hik : i = k
+        · subst hik; simp only [Function.update_self, ↓reduceIte]; exact hasDerivAt_id' (z i)
+        · simp only [Function.update_of_ne hik, hik, ↓reduceIte]; exact hasDerivAt_const _ _
+      have h2 : HasDerivAt (fun s => B₀.mulVec (coulombPotentialGrad a q (Function.update z k s)) i)
+          ((B₀ * coulombPotentialHess a q z) i k) (z k) := by
+        simp only [Matrix.mulVec, dotProduct, Matrix.mul_apply]
+        have hterm : ∀ j ∈ (Finset.univ : Finset (Fin 3)),
+            HasDerivAt (fun s => B₀ i j * coulombPotentialGrad a q (Function.update z k s) j)
+              (B₀ i j * coulombPotentialHess a q z j k) (z k) :=
+          fun j _ => (hasDerivAt_coulombPotentialGrad a q hne_z j k).const_mul (B₀ i j)
+        convert HasDerivAt.sum hterm using 1
+        ext s; simp [Finset.sum_apply]
+      have hsub := h1.sub h2
+      refine hsub.congr_deriv ?_
+      simp [Matrix.sub_apply, Matrix.one_apply]
+    have hbd := abs_sub_le_of_coord_deriv_bound (f := fun z => F z i) (c := (1 / 6 : ℝ)) (by norm_num)
+      hderiv (fun z hz k => (hball_sub z hz).2 i k)
+      (Metric.mem_closedBall_self (le_of_lt hr_pos)) (Metric.ball_subset_closedBall hy)
+    linarith
+  have hGy : coulombPotentialGrad a q y = 0 := funext fun i => by
+    rw [← grad3D_coulombPotential a q (hball_sub y (Metric.ball_subset_closedBall hy)).1 i]
+    exact hall i
+  have hGx : coulombPotentialGrad a q x = 0 := funext hG0
+  have hFy : F y = y := by simp [F, hGy]
+  have hFx : F x = x := by simp [F, hGx]
+  have hdist_le : dist y x ≤ (1 / 2 : ℝ) * dist y x := by
+    rw [dist_pi_le_iff (by positivity)]
+    intro i
+    have hci := hcoord_lip i
+    rw [hFy, hFx] at hci
+    simpa [Real.dist_eq] using hci
+  have hdist_pos : 0 < dist y x := dist_pos.mpr hne
+  linarith
 
 end MaxwellPositive

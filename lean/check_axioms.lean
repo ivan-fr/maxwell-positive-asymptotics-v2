@@ -36,6 +36,7 @@ import MaxwellPositive
 #print axioms MaxwellPositive.coulombKernel_harmonic
 #print axioms MaxwellPositive.coulombPotential_kelvinInv
 #print axioms MaxwellPositive.banach_persistence_3d
+#print axioms MaxwellPositive.IsNondegenerateCoulombEq.isIsolated
 #print axioms MaxwellPositive.gauss_legendre_spherical_design
 #print axioms MaxwellPositive.positive_s2_realize_nestedH
 #print axioms MaxwellPositive.coulomb_positive_s2_equilibria

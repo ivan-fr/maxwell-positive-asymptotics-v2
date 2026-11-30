@@ -1879,7 +1879,8 @@ theorem coulomb_positive_s2_equilibria (D : ℕ) (hD : 3 ≤ D) :
       (∀ j, 0 < w j) ∧
       Function.Injective pts ∧
       (∀ k, sqNorm3 (pts k) < 1) ∧
-      (∀ k, IsNondegenerateCoulombEq a w (pts k)) := by
+      (∀ k, IsNondegenerateCoulombEq a w (pts k)) ∧
+      (∀ k, IsIsolatedCoulombEq a w (pts k)) := by
   obtain ⟨η, W_max, hη_pos, hW_max_pos, hrealize⟩ := positive_s2_realize_nestedH D hD
   -- Step 1: For each shell `d ∈ Icc 3 D`, construct local persistence parameters `(B_d, c_lo d, c_hi d, Λ_d)`!
   have hshell : ∀ d ∈ Finset.Icc 3 D,
@@ -2667,7 +2668,7 @@ theorem coulomb_positive_s2_equilibria (D : ℕ) (hD : 3 ≤ D) :
     simp only [Fintype.card_prod, Fintype.card_fin]
     exact Finset.sum_attach (Finset.Icc 3 D) (fun d => (d - 2) * (d - 1))
   let equivTot : Fin (critCount D) ≃ TotIdx := (Fintype.equivFinOfCardEq hcard).symm
-  refine ⟨a, w, fun k => x_sh (equivTot k).1 (equivTot k).2, ha_S2, ha_inj, hw_pos, ?_, ?_, ?_⟩
+  refine ⟨a, w, fun k => x_sh (equivTot k).1 (equivTot k).2, ha_S2, ha_inj, hw_pos, ?_, ?_, ?_, ?_⟩
   · intro k1 k2 heq
     apply equivTot.injective
     let s1 := equivTot k1
@@ -2731,11 +2732,12 @@ theorem coulomb_positive_s2_equilibria (D : ℕ) (hD : 3 ≤ D) :
     exact hs_eq
   · intro k; exact hx_lt1 (equivTot k).1 (equivTot k).2
   · intro k; exact hx_nd (equivTot k).1 (equivTot k).2
+  · intro k; exact (hx_nd (equivTot k).1 (equivTot k).2).isIsolated
 
 /-- **End-to-End 3D Coulomb Superlinear Beats-10n Corollary**:
-    For every `D ≥ 21`, there exist `n = chargeCount D` strictly positive point charges on `S²`
-    whose literal 3D Coulomb potential has `critCount D > 10 * chargeCount D` pairwise distinct
-    strictly nondegenerate equilibria inside the open unit ball `B³`! -/
+    For every `D ≥ 21`, there exist `n = chargeCount D` pairwise distinct strictly positive point
+    charges on `S²` whose literal 3D Coulomb potential has `critCount D > 10 * chargeCount D`
+    pairwise distinct isolated, strictly nondegenerate equilibria inside the open unit ball `B³`! -/
 theorem coulomb_positive_s2_beats_linear (D : ℕ) (hD : 21 ≤ D) :
     ∃ (a : Fin (chargeCount D) → Fin 3 → ℝ) (w : Fin (chargeCount D) → ℝ)
       (pts : Fin (critCount D) → Fin 3 → ℝ),
@@ -2745,15 +2747,16 @@ theorem coulomb_positive_s2_beats_linear (D : ℕ) (hD : 21 ≤ D) :
       (∀ j, 0 < w j) ∧
       Function.Injective pts ∧
       (∀ k, sqNorm3 (pts k) < 1) ∧
-      (∀ k, IsNondegenerateCoulombEq a w (pts k)) := by
-  obtain ⟨a, w, pts, ha, ha_inj, hw, hinj, hlt1, hnd⟩ := coulomb_positive_s2_equilibria D (by omega)
-  exact ⟨a, w, pts, beats_linear_10n_all_ge_21 D hD, ha, ha_inj, hw, hinj, hlt1, hnd⟩
+      (∀ k, IsNondegenerateCoulombEq a w (pts k)) ∧
+      (∀ k, IsIsolatedCoulombEq a w (pts k)) := by
+  obtain ⟨a, w, pts, ha, ha_inj, hw, hinj, hlt1, hnd, hiso⟩ := coulomb_positive_s2_equilibria D (by omega)
+  exact ⟨a, w, pts, beats_linear_10n_all_ge_21 D hD, ha, ha_inj, hw, hinj, hlt1, hnd, hiso⟩
 
 /-! ## Section 5: Monotonicity by Adding a Small Positive Charge on `S²` & Full All-`n` Main Theorem -/
 
 /-- `HasPositiveS2Equilibria n N` asserts the existence of `n` pairwise distinct strictly
     positive point charges on the unit sphere `S²` (`sqNorm3 (a j) = 1`, `Function.Injective a`,
-    `0 < w j`) whose literal 3D Coulomb potential admits `N` pairwise distinct strictly
+    `0 < w j`) whose literal 3D Coulomb potential admits `N` pairwise distinct isolated, strictly
     nondegenerate equilibria inside the open unit ball `B³` (`sqNorm3 (pts k) < 1`). -/
 def HasPositiveS2Equilibria (n N : ℕ) : Prop :=
   ∃ (a : Fin n → Fin 3 → ℝ) (w : Fin n → ℝ) (pts : Fin N → Fin 3 → ℝ),
@@ -2762,7 +2765,8 @@ def HasPositiveS2Equilibria (n N : ℕ) : Prop :=
     (∀ j, 0 < w j) ∧
     Function.Injective pts ∧
     (∀ k, sqNorm3 (pts k) < 1) ∧
-    (∀ k, IsNondegenerateCoulombEq a w (pts k))
+    (∀ k, IsNondegenerateCoulombEq a w (pts k)) ∧
+    (∀ k, IsIsolatedCoulombEq a w (pts k))
 
 /-- `maxPositiveS2Equilibria n : ENat` is the exact supremum `M^+_{S²}(n)` in `ℕ∞` (avoiding any
     unproved finiteness assumption) of the number of pairwise distinct strictly nondegenerate
@@ -2863,7 +2867,7 @@ private lemma exists_fresh_s2_point {n : ℕ} (a : Fin n → Fin 3 → ℝ) :
     3D Coulomb equilibria inside the open unit ball `B³`. -/
 theorem coulomb_add_one_charge_monotonicity {n N : ℕ}
     (h : HasPositiveS2Equilibria n N) : HasPositiveS2Equilibria (n + 1) N := by
-  obtain ⟨a, w, pts, ha_S2, ha_inj, hw_pos, hpts_inj, hpts_lt1, hpts_nd⟩ := h
+  obtain ⟨a, w, pts, ha_S2, ha_inj, hw_pos, hpts_inj, hpts_lt1, hpts_nd, _⟩ := h
   obtain ⟨b, hb_S2, hb_ne⟩ := exists_fresh_s2_point a
   let a' : Fin (n + 1) → Fin 3 → ℝ := Fin.snoc a b
   have ha'_S2 : ∀ j : Fin (n + 1), sqNorm3 (a' j) = 1 := fun j =>
@@ -2881,7 +2885,8 @@ theorem coulomb_add_one_charge_monotonicity {n N : ℕ}
         exact congrArg Fin.castSucc (ha_inj heq)
   by_cases hN0 : N = 0
   · subst hN0
-    refine ⟨a', Fin.snoc w 1, Fin.elim0, ha'_S2, ha'_inj, ?_, fun k => k.elim0, fun k => k.elim0, fun k => k.elim0⟩
+    refine ⟨a', Fin.snoc w 1, Fin.elim0, ha'_S2, ha'_inj, ?_, fun k => k.elim0, fun k => k.elim0,
+      fun k => k.elim0, fun k => k.elim0⟩
     intro j
     exact Fin.lastCases (by simp) (fun i => by simpa using hw_pos i) j
   have : Nonempty (Fin N) := ⟨⟨0, Nat.pos_of_ne_zero hN0⟩⟩
@@ -3036,7 +3041,17 @@ theorem coulomb_add_one_charge_monotonicity {n N : ℕ}
       rw [abs_mul, abs_of_pos hε_pos]
       exact le_trans (mul_le_mul_of_nonneg_left (hM_hess k z hz i l) (le_of_lt hε_pos)) (hε_le k)
   choose pts' hpts'_mem hpts'_grad hpts'_det using hsol
-  refine ⟨a', w', pts', ha'_S2, ha'_inj, hw'_pos, ?_, ?_, ?_⟩
+  have hpts'_nd' : ∀ k, IsNondegenerateCoulombEq a' w' (pts' k) := by
+    intro k
+    have hlt1 : sqNorm3 (pts' k) < 1 := hρ_lt1 k (pts' k) (hpts'_mem k)
+    have hne' : ∀ j : Fin (n + 1), pts' k ≠ a' j := fun j heq => by
+      rw [heq, ha'_S2 j] at hlt1; linarith
+    refine ⟨⟨hne', fun i => ?_⟩, ?_⟩
+    · rw [grad3D_coulombPotential a' w' hne' i, hgrad_snoc]
+      exact hpts'_grad k i
+    · rw [hess3D_coulombPotential a' w' hne', hhess_snoc]
+      exact hpts'_det k
+  refine ⟨a', w', pts', ha'_S2, ha'_inj, hw'_pos, ?_, ?_, hpts'_nd', fun k => (hpts'_nd' k).isIsolated⟩
   · intro k1 k2 heq
     by_contra hne
     have hd1 : dist (pts' k1) (pts k1) ≤ ρ k1 := Metric.mem_closedBall.mp (hpts'_mem k1)
@@ -3051,15 +3066,6 @@ theorem coulomb_add_one_charge_monotonicity {n N : ℕ}
       rw [dist_comm]; exact hρ_sep k2 k1 hne
     linarith [hρ_pos k1, hρ_pos k2]
   · intro k; exact hρ_lt1 k (pts' k) (hpts'_mem k)
-  · intro k
-    have hlt1 : sqNorm3 (pts' k) < 1 := hρ_lt1 k (pts' k) (hpts'_mem k)
-    have hne' : ∀ j : Fin (n + 1), pts' k ≠ a' j := fun j heq => by
-      rw [heq, ha'_S2 j] at hlt1; linarith
-    refine ⟨⟨hne', fun i => ?_⟩, ?_⟩
-    · rw [grad3D_coulombPotential a' w' hne' i, hgrad_snoc]
-      exact hpts'_grad k i
-    · rw [hess3D_coulombPotential a' w' hne', hhess_snoc]
-      exact hpts'_det k
 
 /-- **Iterated Positive-`S²` Monotonicity Theorem**:
     For every `m ≤ n`, `HasPositiveS2Equilibria m N → HasPositiveS2Equilibria n N`. -/
