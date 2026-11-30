@@ -40,3 +40,8 @@ import MaxwellPositive
 #print axioms MaxwellPositive.positive_s2_realize_nestedH
 #print axioms MaxwellPositive.coulomb_positive_s2_equilibria
 #print axioms MaxwellPositive.coulomb_positive_s2_beats_linear
+#print axioms MaxwellPositive.coulomb_add_one_charge_monotonicity
+#print axioms MaxwellPositive.coulomb_add_charges_monotonicity
+#print axioms MaxwellPositive.coulomb_positive_s2_equilibria_all_n
+#print axioms MaxwellPositive.maxPositiveS2Equilibria_ge
+#print axioms MaxwellPositive.coulomb_positive_s2_main_theorem

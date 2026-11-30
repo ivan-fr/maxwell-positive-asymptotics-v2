@@ -25,8 +25,15 @@ confined strictly to the unit sphere `S²` (`‖a_j‖² = 1`):
 3. **Uniform `O(Λ⁻²)` `C²` Rescaled Coulomb Approximation & Shell Persistence**:
    Combining `nestedH_rescale`, `invSqrtPoly_eq_solidZonal_add_tail`, `kernelRem3D_c2_bounds`,
    and `smooth_banach_persistence_local` + `nondeg_of_rescaled` across all `d ∈ [3, D]`, we
-   establish `coulomb_positive_s2_equilibria` and `coulomb_positive_s2_beats_linear`
-   (`D(D - 1)(D - 2) / 3` pairwise distinct strictly nondegenerate equilibria inside `B³`).
+   establish `coulomb_positive_s2_equilibria` (with pairwise distinct charges `Function.Injective a`)
+   and `coulomb_positive_s2_beats_linear` (`D(D - 1)(D - 2) / 3` pairwise distinct strictly
+   nondegenerate equilibria inside `B³`).
+4. **Single-Charge Monotonicity & Full All-`n` Main Theorem**:
+   Adding one sufficiently small positive charge at a fresh site `b ∈ S² \ range(a)` preserves all
+   `N` pairwise distinct nondegenerate equilibria (`coulomb_add_one_charge_monotonicity`,
+   `coulomb_add_charges_monotonicity`), extending the theorem to EVERY integer `n ≥ 8`
+   (`coulomb_positive_s2_equilibria_all_n`, `maxPositiveS2Equilibria_ge`,
+   `coulomb_positive_s2_main_theorem`).
 -/
 
 namespace MaxwellPositive
@@ -466,6 +473,7 @@ theorem positive_s2_realize_nestedH (D : ℕ) (hD : 3 ≤ D) :
       ∀ Λ : ℝ, 1 < Λ →
         ∃ (a : Fin (chargeCount D) → Fin 3 → ℝ) (w : Fin (chargeCount D) → ℝ),
           (∀ j, sqNorm3 (a j) = 1) ∧
+          Function.Injective a ∧
           (∀ j, 0 < w j) ∧
           (∑ j : Fin (chargeCount D), w j ≤ W_max) ∧
           (∀ x : Fin 3 → ℝ,
@@ -1075,9 +1083,76 @@ theorem positive_s2_realize_nestedH (D : ℕ) (hD : 3 ≤ D) :
   have hW_max_pos : 0 < W_max := by
     have hnn : 0 ≤ ∑ ν : Idx, w₀ ν := Finset.sum_nonneg fun ν _ => le_of_lt (hw₀_pos ν)
     dsimp only [W_max]; linarith
+  -- Base-point injectivity: the Gauss–Legendre spherical `D`-design nodes on `S²` are pairwise distinct!
+  have hs2_base_inj : ∀ ν₁ ν₂ : Idx, ν₁ ≠ ν₂ → s2pt (t₀ ν₁) (θ₀ ν₁) ≠ s2pt (t₀ ν₂) (θ₀ ν₂) := by
+    intro ν₁ ν₂ hne heq
+    apply hne
+    have h2 : t₀ ν₁ = t₀ ν₂ := by
+      have := congr_fun heq 2
+      simpa [s2pt] using this
+    have hlat : ν₁.1 = ν₂.1 := ht_mono.injective h2
+    have h1t : 0 < 1 - (t₀ ν₁) ^ 2 := by
+      have hi := ht₀_Ioo ν₁; nlinarith [hi.1, hi.2]
+    have hsq_pos : 0 < Real.sqrt (1 - (t₀ ν₁) ^ 2) := Real.sqrt_pos.mpr h1t
+    have hsq_ne : Real.sqrt (1 - (t₀ ν₁) ^ 2) ≠ 0 := ne_of_gt hsq_pos
+    have hcos : Real.cos (θ₀ ν₁) = Real.cos (θ₀ ν₂) := by
+      have h0 := congr_fun heq 0
+      simp only [s2pt, Matrix.cons_val_zero] at h0
+      rw [h2] at h0
+      rw [h2] at hsq_ne
+      exact mul_left_cancel₀ hsq_ne h0
+    have hsin : Real.sin (θ₀ ν₁) = Real.sin (θ₀ ν₂) := by
+      have h1 := congr_fun heq 1
+      simp only [s2pt, Matrix.cons_val_one] at h1
+      rw [h2] at h1
+      rw [h2] at hsq_ne
+      exact mul_left_cancel₀ hsq_ne h1
+    have hexp_eq : Complex.exp (Complex.I * (θ₀ ν₁ : ℂ)) = Complex.exp (Complex.I * (θ₀ ν₂ : ℂ)) := by
+      rw [mul_comm Complex.I, mul_comm Complex.I, Complex.exp_mul_I, Complex.exp_mul_I,
+        ← Complex.ofReal_cos, ← Complex.ofReal_cos, ← Complex.ofReal_sin, ← Complex.ofReal_sin, hcos, hsin]
+    have hexp_one : Complex.exp (Complex.I * ((θ₀ ν₁ - θ₀ ν₂ : ℝ) : ℂ)) = 1 := by
+      have hdiff : Complex.I * ((θ₀ ν₁ - θ₀ ν₂ : ℝ) : ℂ) =
+          Complex.I * (θ₀ ν₁ : ℂ) - Complex.I * (θ₀ ν₂ : ℂ) := by push_cast; ring
+      rw [hdiff, Complex.exp_sub, hexp_eq, div_self (Complex.exp_ne_zero _)]
+    rw [Complex.exp_eq_one_iff] at hexp_one
+    rcases hexp_one with ⟨k, hk⟩
+    have hdiff_real : θ₀ ν₁ - θ₀ ν₂ = (k : ℝ) * (2 * Real.pi) := by
+      have him := congr_arg Complex.im hk
+      simp only [Complex.mul_im, Complex.mul_re, Complex.I_re, Complex.I_im,
+        Complex.ofReal_re, Complex.ofReal_im, zero_mul, one_mul, add_zero, zero_add, sub_zero,
+        Complex.intCast_re, Complex.intCast_im, Complex.re_ofNat, Complex.im_ofNat] at him
+      linarith
+    have hθ_range : ∀ ν : Idx, 0 ≤ θ₀ ν ∧ θ₀ ν < 2 * Real.pi := fun ν => by
+      dsimp only [θ₀, azAngle]
+      have hMpos : (0 : ℝ) < ((D + 1 : ℕ) : ℝ) := by positivity
+      have hlt_cast : (ν.2.val : ℝ) < ((D + 1 : ℕ) : ℝ) := Nat.cast_lt.mpr ν.2.isLt
+      refine ⟨by positivity, ?_⟩
+      rw [div_lt_iff₀ hMpos]
+      exact mul_lt_mul_of_pos_left hlt_cast (by positivity)
+    have h1r := hθ_range ν₁
+    have h2r := hθ_range ν₂
+    have hk_zero : k = 0 := by
+      by_contra hk0
+      rcases lt_or_gt_of_ne hk0 with hlt | hgt
+      · have hkle : (k : ℝ) ≤ -1 := by exact_mod_cast Int.le_sub_one_of_lt hlt
+        nlinarith [Real.pi_pos]
+      · have hkge : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hgt
+        nlinarith [Real.pi_pos]
+    have hθ_eq : θ₀ ν₁ = θ₀ ν₂ := by rw [hk_zero, Int.cast_zero, zero_mul] at hdiff_real; linarith
+    have hlon : ν₁.2 = ν₂.2 := by
+      dsimp only [θ₀, azAngle] at hθ_eq
+      have hMne : ((D + 1 : ℕ) : ℝ) ≠ 0 := by positivity
+      have h2pine : (2 * Real.pi : ℝ) ≠ 0 := ne_of_gt (by positivity)
+      have hval : (ν₁.2.val : ℝ) = (ν₂.2.val : ℝ) := by
+        have hmul := (div_left_inj₀ hMne).mp hθ_eq
+        exact mul_left_cancel₀ h2pine hmul
+      exact Fin.ext (Nat.cast_injective hval)
+    exact Prod.ext hlat hlon
   have hopen_cond : ∀ᶠ y in nhds (0 : Fin N → ℝ),
       (∀ ν : Idx, 0 < (p₀ + R y).1 ν ∧ -1 < (p₀ + R y).2.1 ν ∧ (p₀ + R y).2.1 ν < 1) ∧
-      (∑ ν : Idx, (p₀ + R y).1 ν ≤ W_max) := by
+      (∑ ν : Idx, (p₀ + R y).1 ν ≤ W_max) ∧
+      (∀ ν₁ ν₂ : Idx, ν₁ ≠ ν₂ →
+        s2pt ((p₀ + R y).2.1 ν₁) ((p₀ + R y).2.2 ν₁) ≠ s2pt ((p₀ + R y).2.1 ν₂) ((p₀ + R y).2.2 ν₂)) := by
     have hcont_aff : Continuous (fun y : Fin N → ℝ => p₀ + R y) := continuous_const.add R.continuous
     have h1 : ∀ ν : Idx, ∀ᶠ y in nhds (0 : Fin N → ℝ),
         0 < (p₀ + R y).1 ν ∧ -1 < (p₀ + R y).2.1 ν ∧ (p₀ + R y).2.1 ν < 1 := fun ν => by
@@ -1105,13 +1180,36 @@ theorem positive_s2_realize_nestedH (D : ℕ) (hD : 3 ≤ D) :
         dsimp only
         have : ∑ ν : Idx, (p₀ + R 0).1 ν = ∑ ν : Idx, w₀ ν := by simp [p₀]
         rw [this]; dsimp only [W_max]; linarith))
-    exact hall.and (hsum_ev.mono fun _ hy => le_of_lt hy)
+    have hs2_cont : ∀ ν : Idx, Continuous (fun y : Fin N → ℝ => s2pt ((p₀ + R y).2.1 ν) ((p₀ + R y).2.2 ν)) := fun ν => by
+      have hct : Continuous (fun y : Fin N → ℝ => (p₀ + R y).2.1 ν) :=
+        (continuous_apply ν).comp (continuous_fst.comp (continuous_snd.comp hcont_aff))
+      have hcθ : Continuous (fun y : Fin N → ℝ => (p₀ + R y).2.2 ν) :=
+        (continuous_apply ν).comp (continuous_snd.comp (continuous_snd.comp hcont_aff))
+      apply continuous_pi; intro i; fin_cases i
+      · exact (Real.continuous_sqrt.comp (continuous_const.sub (hct.pow 2))).mul (Real.continuous_cos.comp hcθ)
+      · exact (Real.continuous_sqrt.comp (continuous_const.sub (hct.pow 2))).mul (Real.continuous_sin.comp hcθ)
+      · exact hct
+    have hinj_ev : ∀ᶠ y in nhds (0 : Fin N → ℝ),
+        ∀ ν₁ ν₂ : Idx, ν₁ ≠ ν₂ →
+          s2pt ((p₀ + R y).2.1 ν₁) ((p₀ + R y).2.2 ν₁) ≠ s2pt ((p₀ + R y).2.1 ν₂) ((p₀ + R y).2.2 ν₂) := by
+      rw [Filter.eventually_all]; intro ν₁
+      rw [Filter.eventually_all]; intro ν₂
+      by_cases hne : ν₁ = ν₂
+      · exact Filter.Eventually.of_forall fun _ h => absurd hne h
+      · have hev : ∀ᶠ y in nhds (0 : Fin N → ℝ),
+            s2pt ((p₀ + R y).2.1 ν₁) ((p₀ + R y).2.2 ν₁) ≠ s2pt ((p₀ + R y).2.1 ν₂) ((p₀ + R y).2.2 ν₂) :=
+          (isOpen_ne_fun (hs2_cont ν₁) (hs2_cont ν₂)).mem_nhds (by simpa [p₀] using hs2_base_inj ν₁ ν₂ hne)
+        exact hev.mono fun _ hy _ => hy
+    exact hall.and ((hsum_ev.mono fun _ hy => le_of_lt hy).and hinj_ev)
   -- Pull back `hopen_cond` through `e.symm` to get a ball `‖z‖ ≤ η₀` inside `e.target`!
   have hsymm_cont : ContinuousAt e.symm 0 := e.continuousOn_symm.continuousAt (e.open_target.mem_nhds he0_tgt)
   have hev_z : ∀ᶠ z in nhds (0 : Fin N → ℝ),
       z ∈ e.target ∧
       ((∀ ν : Idx, 0 < (p₀ + R (e.symm z)).1 ν ∧ -1 < (p₀ + R (e.symm z)).2.1 ν ∧ (p₀ + R (e.symm z)).2.1 ν < 1) ∧
-       ∑ ν : Idx, (p₀ + R (e.symm z)).1 ν ≤ W_max) := by
+       (∑ ν : Idx, (p₀ + R (e.symm z)).1 ν ≤ W_max) ∧
+       (∀ ν₁ ν₂ : Idx, ν₁ ≠ ν₂ →
+         s2pt ((p₀ + R (e.symm z)).2.1 ν₁) ((p₀ + R (e.symm z)).2.2 ν₁) ≠
+           s2pt ((p₀ + R (e.symm z)).2.1 ν₂) ((p₀ + R (e.symm z)).2.2 ν₂))) := by
     have h1 : ∀ᶠ z in nhds (0 : Fin N → ℝ), z ∈ e.target := e.open_target.mem_nhds he0_tgt
     have h2 := hsymm_cont.tendsto.eventually (by rw [he_symm0]; exact hopen_cond)
     exact h1.and h2
@@ -1178,7 +1276,7 @@ theorem positive_s2_realize_nestedH (D : ℕ) (hD : 3 ≤ D) :
   have hz_dist : dist z_tgt 0 < r_z := by
     rw [dist_zero_right]
     exact lt_of_le_of_lt hz_norm (half_lt_self hr_z_pos)
-  obtain ⟨hz_tgt_mem, hopen_y, hsum_w⟩ := hr_z hz_dist
+  obtain ⟨hz_tgt_mem, hopen_y, hsum_w, hinj_y⟩ := hr_z hz_dist
   let y : Fin N → ℝ := e.symm z_tgt
   let x_param : Param := p₀ + R y
   have hΦ_eq_z : Φ x_param = z_tgt := by
@@ -1204,9 +1302,12 @@ theorem positive_s2_realize_nestedH (D : ℕ) (hD : 3 ≤ D) :
   let a_cfg : Fin (chargeCount D) → Fin 3 → ℝ := fun j =>
     s2pt (x_param.2.1 (equiv j)) (x_param.2.2 (equiv j))
   let w_cfg : Fin (chargeCount D) → ℝ := fun j => x_param.1 (equiv j)
-  refine ⟨a_cfg, w_cfg, ?_, ?_, ?_, ?_⟩
+  refine ⟨a_cfg, w_cfg, ?_, ?_, ?_, ?_, ?_⟩
   · intro j
     exact sqNorm3_s2pt (le_of_lt (hopen_y (equiv j)).2.1) (le_of_lt (hopen_y (equiv j)).2.2) _
+  · intro j1 j2 heq
+    by_contra hne
+    exact hinj_y (equiv j1) (equiv j2) (fun h => hne (equiv.injective h)) heq
   · intro j; exact (hopen_y (equiv j)).1
   · calc ∑ j : Fin (chargeCount D), w_cfg j
         = ∑ ν : Idx, x_param.1 ν := Equiv.sum_comp equiv (fun ν => x_param.1 ν)
@@ -1774,6 +1875,7 @@ theorem coulomb_positive_s2_equilibria (D : ℕ) (hD : 3 ≤ D) :
     ∃ (a : Fin (chargeCount D) → Fin 3 → ℝ) (w : Fin (chargeCount D) → ℝ)
       (pts : Fin (critCount D) → Fin 3 → ℝ),
       (∀ j, sqNorm3 (a j) = 1) ∧
+      Function.Injective a ∧
       (∀ j, 0 < w j) ∧
       Function.Injective pts ∧
       (∀ k, sqNorm3 (pts k) < 1) ∧
@@ -2553,7 +2655,7 @@ theorem coulomb_positive_s2_equilibria (D : ℕ) (hD : 3 ≤ D) :
       exact sq_lt_sq' (by linarith [Real.sqrt_nonneg (C_hi_max / C_lo_min)]) hsq
     linarith [(div_lt_iff₀ hClo_pos).mp hlt]
   -- Realize ONE positive charge configuration on `S²` at this global `Λ`!
-  obtain ⟨a, w, ha_S2, hw_pos, hw_sum, hmatch⟩ := hrealize Λ hΛ_gt1
+  obtain ⟨a, w, ha_S2, ha_inj, hw_pos, hw_sum, hmatch⟩ := hrealize Λ hΛ_gt1
   choose x_sh hx_inj hx_lt1 hx_band hx_nd using fun d : { d // d ∈ Finset.Icc 3 D } =>
     hshell_run d Λ (hΛ_ge_d d) a w ha_S2 hw_pos hw_sum hmatch
   -- Reindex the disjoint union `Σ d : {d // d ∈ Icc 3 D}, Fin (d.1 - 2) × Fin (d.1 - 1)` to `Fin (critCount D)`!
@@ -2565,7 +2667,7 @@ theorem coulomb_positive_s2_equilibria (D : ℕ) (hD : 3 ≤ D) :
     simp only [Fintype.card_prod, Fintype.card_fin]
     exact Finset.sum_attach (Finset.Icc 3 D) (fun d => (d - 2) * (d - 1))
   let equivTot : Fin (critCount D) ≃ TotIdx := (Fintype.equivFinOfCardEq hcard).symm
-  refine ⟨a, w, fun k => x_sh (equivTot k).1 (equivTot k).2, ha_S2, hw_pos, ?_, ?_, ?_⟩
+  refine ⟨a, w, fun k => x_sh (equivTot k).1 (equivTot k).2, ha_S2, ha_inj, hw_pos, ?_, ?_, ?_⟩
   · intro k1 k2 heq
     apply equivTot.injective
     let s1 := equivTot k1
@@ -2639,11 +2741,368 @@ theorem coulomb_positive_s2_beats_linear (D : ℕ) (hD : 21 ≤ D) :
       (pts : Fin (critCount D) → Fin 3 → ℝ),
       critCount D > 10 * chargeCount D ∧
       (∀ j, sqNorm3 (a j) = 1) ∧
+      Function.Injective a ∧
       (∀ j, 0 < w j) ∧
       Function.Injective pts ∧
       (∀ k, sqNorm3 (pts k) < 1) ∧
       (∀ k, IsNondegenerateCoulombEq a w (pts k)) := by
-  obtain ⟨a, w, pts, ha, hw, hinj, hlt1, hnd⟩ := coulomb_positive_s2_equilibria D (by omega)
-  exact ⟨a, w, pts, beats_linear_10n_all_ge_21 D hD, ha, hw, hinj, hlt1, hnd⟩
+  obtain ⟨a, w, pts, ha, ha_inj, hw, hinj, hlt1, hnd⟩ := coulomb_positive_s2_equilibria D (by omega)
+  exact ⟨a, w, pts, beats_linear_10n_all_ge_21 D hD, ha, ha_inj, hw, hinj, hlt1, hnd⟩
+
+/-! ## Section 5: Monotonicity by Adding a Small Positive Charge on `S²` & Full All-`n` Main Theorem -/
+
+/-- `HasPositiveS2Equilibria n N` asserts the existence of `n` pairwise distinct strictly
+    positive point charges on the unit sphere `S²` (`sqNorm3 (a j) = 1`, `Function.Injective a`,
+    `0 < w j`) whose literal 3D Coulomb potential admits `N` pairwise distinct strictly
+    nondegenerate equilibria inside the open unit ball `B³` (`sqNorm3 (pts k) < 1`). -/
+def HasPositiveS2Equilibria (n N : ℕ) : Prop :=
+  ∃ (a : Fin n → Fin 3 → ℝ) (w : Fin n → ℝ) (pts : Fin N → Fin 3 → ℝ),
+    (∀ j, sqNorm3 (a j) = 1) ∧
+    Function.Injective a ∧
+    (∀ j, 0 < w j) ∧
+    Function.Injective pts ∧
+    (∀ k, sqNorm3 (pts k) < 1) ∧
+    (∀ k, IsNondegenerateCoulombEq a w (pts k))
+
+/-- `maxPositiveS2Equilibria n : ENat` is the exact supremum `M^+_{S²}(n)` in `ℕ∞` (avoiding any
+    unproved finiteness assumption) of the number of pairwise distinct strictly nondegenerate
+    equilibria inside `B³` realized by `n` pairwise distinct strictly positive charges on `S²`. -/
+noncomputable def maxPositiveS2Equilibria (n : ℕ) : ENat :=
+  ⨆ (N : ℕ) (_ : HasPositiveS2Equilibria n N), (N : ENat)
+
+private lemma continuous_sqDist3_left (c : Fin 3 → ℝ) :
+    Continuous (fun z : Fin 3 → ℝ => sqDist3 z c) := by
+  unfold sqDist3
+  exact ((((continuous_apply 0).sub continuous_const).pow 2).add
+    (((continuous_apply 1).sub continuous_const).pow 2)).add
+    (((continuous_apply 2).sub continuous_const).pow 2)
+
+private lemma continuous_dist3_left (c : Fin 3 → ℝ) :
+    Continuous (fun z : Fin 3 → ℝ => dist3 z c) :=
+  Real.continuous_sqrt.comp (continuous_sqDist3_left c)
+
+private lemma continuousAt_coulombKernelGrad {c x : Fin 3 → ℝ} (hne : x ≠ c) (i : Fin 3) :
+    ContinuousAt (fun z : Fin 3 → ℝ => coulombKernelGrad c z i) x := by
+  unfold coulombKernelGrad
+  have hnum : ContinuousAt (fun z : Fin 3 → ℝ => -(z i - c i)) x :=
+    (((continuous_apply i).sub continuous_const).neg).continuousAt
+  have hden : ContinuousAt (fun z : Fin 3 → ℝ => (dist3 z c) ^ 3) x :=
+    ((continuous_dist3_left c).pow 3).continuousAt
+  exact hnum.div hden (pow_ne_zero 3 (ne_of_gt (dist3_pos_of_ne hne)))
+
+private lemma continuousAt_coulombKernelHess {c x : Fin 3 → ℝ} (hne : x ≠ c) (i l : Fin 3) :
+    ContinuousAt (fun z : Fin 3 → ℝ => coulombKernelHess c z i l) x := by
+  unfold coulombKernelHess
+  have hnum : ContinuousAt
+      (fun z : Fin 3 → ℝ => 3 * (z i - c i) * (z l - c l) - (if i = l then sqDist3 z c else 0)) x := by
+    have h1 : Continuous (fun z : Fin 3 → ℝ => 3 * (z i - c i) * (z l - c l)) :=
+      (continuous_const.mul ((continuous_apply i).sub continuous_const)).mul
+        ((continuous_apply l).sub continuous_const)
+    have h2 : Continuous (fun z : Fin 3 → ℝ => if i = l then sqDist3 z c else 0) := by
+      split_ifs
+      · exact continuous_sqDist3_left c
+      · exact continuous_const
+    exact (h1.sub h2).continuousAt
+  have hden : ContinuousAt (fun z : Fin 3 → ℝ => (dist3 z c) ^ 5) x :=
+    ((continuous_dist3_left c).pow 5).continuousAt
+  exact hnum.div hden (pow_ne_zero 5 (ne_of_gt (dist3_pos_of_ne hne)))
+
+private lemma continuousAt_coulombPotentialHess {n : ℕ} (a : Fin n → Fin 3 → ℝ) (w : Fin n → ℝ)
+    {x : Fin 3 → ℝ} (hne : ∀ j, x ≠ a j) (i l : Fin 3) :
+    ContinuousAt (fun z : Fin 3 → ℝ => coulombPotentialHess a w z i l) x := by
+  unfold coulombPotentialHess
+  simp only [Matrix.of_apply]
+  have hgen : ∀ S : Finset (Fin n),
+      ContinuousAt (fun z : Fin 3 → ℝ => ∑ j ∈ S, w j * coulombKernelHess (a j) z i l) x := fun S => by
+    classical
+    induction S using Finset.induction_on with
+    | empty => simpa using continuousAt_const
+    | @insert j s hj ih =>
+      have hfn : (fun z : Fin 3 → ℝ => ∑ r ∈ insert j s, w r * coulombKernelHess (a r) z i l) =
+          (fun z => w j * coulombKernelHess (a j) z i l + ∑ r ∈ s, w r * coulombKernelHess (a r) z i l) :=
+        funext fun z => Finset.sum_insert hj
+      rw [hfn]
+      exact (continuousAt_const.mul (continuousAt_coulombKernelHess (hne j) i l)).add ih
+  exact hgen Finset.univ
+
+private lemma exists_fresh_s2_point {n : ℕ} (a : Fin n → Fin 3 → ℝ) :
+    ∃ b : Fin 3 → ℝ, sqNorm3 b = 1 ∧ ∀ j : Fin n, b ≠ a j := by
+  let s2Seq : ℕ → Fin 3 → ℝ := fun m =>
+    ![(1 - (m : ℝ) ^ 2) / (1 + (m : ℝ) ^ 2), (2 * (m : ℝ)) / (1 + (m : ℝ) ^ 2), 0]
+  have hs2_unit : ∀ m : ℕ, sqNorm3 (s2Seq m) = 1 := fun m => by
+    unfold sqNorm3 s2Seq
+    simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
+      Matrix.tail_cons]
+    have hden : (1 + (m : ℝ) ^ 2) ≠ 0 := by positivity
+    field_simp [hden]
+    ring
+  have hs2_inj : Function.Injective s2Seq := by
+    intro m₁ m₂ heq
+    have h0 := congr_fun heq 0
+    simp only [s2Seq, Matrix.cons_val_zero] at h0
+    have h1 : (0 : ℝ) < 1 + (m₁ : ℝ) ^ 2 := by positivity
+    have h2 : (0 : ℝ) < 1 + (m₂ : ℝ) ^ 2 := by positivity
+    have hcross : (1 - (m₁ : ℝ) ^ 2) * (1 + (m₂ : ℝ) ^ 2) = (1 - (m₂ : ℝ) ^ 2) * (1 + (m₁ : ℝ) ^ 2) := by
+      have hne1 : (1 + (m₁ : ℝ) ^ 2) ≠ 0 := ne_of_gt h1
+      have hne2 : (1 + (m₂ : ℝ) ^ 2) ≠ 0 := ne_of_gt h2
+      field_simp [hne1, hne2] at h0
+      linarith
+    have hsq : (m₁ : ℝ) ^ 2 = (m₂ : ℝ) ^ 2 := by linarith
+    have hm_eq : (m₁ : ℝ) = (m₂ : ℝ) := by
+      nlinarith [Nat.cast_nonneg (α := ℝ) m₁, Nat.cast_nonneg (α := ℝ) m₂]
+    exact Nat.cast_injective hm_eq
+  have hinf : (Set.range s2Seq).Infinite := Set.infinite_range_of_injective hs2_inj
+  obtain ⟨b, ⟨m, rfl⟩, hb_not⟩ := hinf.exists_notMem_finset (Finset.univ.image a)
+  refine ⟨s2Seq m, hs2_unit m, fun j heq => hb_not ?_⟩
+  rw [heq]
+  exact Finset.mem_image_of_mem a (Finset.mem_univ j)
+
+/-- **Single-Charge Positive-`S²` Monotonicity Theorem**:
+    Adding one sufficiently small strictly positive charge `ε > 0` at a fresh site
+    `b ∈ S² \ range(a)` preserves all `N` pairwise distinct strictly nondegenerate
+    3D Coulomb equilibria inside the open unit ball `B³`. -/
+theorem coulomb_add_one_charge_monotonicity {n N : ℕ}
+    (h : HasPositiveS2Equilibria n N) : HasPositiveS2Equilibria (n + 1) N := by
+  obtain ⟨a, w, pts, ha_S2, ha_inj, hw_pos, hpts_inj, hpts_lt1, hpts_nd⟩ := h
+  obtain ⟨b, hb_S2, hb_ne⟩ := exists_fresh_s2_point a
+  let a' : Fin (n + 1) → Fin 3 → ℝ := Fin.snoc a b
+  have ha'_S2 : ∀ j : Fin (n + 1), sqNorm3 (a' j) = 1 := fun j =>
+    Fin.lastCases (by simpa [a'] using hb_S2) (fun i => by simpa [a'] using ha_S2 i) j
+  have ha'_inj : Function.Injective a' := by
+    intro j1 j2
+    refine Fin.lastCases ?_ (fun i1 => ?_) j1
+    · refine Fin.lastCases (fun _ => rfl) (fun i2 heq => ?_) j2
+      simp only [a', Fin.snoc_last, Fin.snoc_castSucc] at heq
+      exact absurd heq (hb_ne i2)
+    · refine Fin.lastCases (fun heq => ?_) (fun i2 heq => ?_) j2
+      · simp only [a', Fin.snoc_castSucc, Fin.snoc_last] at heq
+        exact absurd heq.symm (hb_ne i1)
+      · simp only [a', Fin.snoc_castSucc] at heq
+        exact congrArg Fin.castSucc (ha_inj heq)
+  by_cases hN0 : N = 0
+  · subst hN0
+    refine ⟨a', Fin.snoc w 1, Fin.elim0, ha'_S2, ha'_inj, ?_, fun k => k.elim0, fun k => k.elim0, fun k => k.elim0⟩
+    intro j
+    exact Fin.lastCases (by simp) (fun i => by simpa using hw_pos i) j
+  have : Nonempty (Fin N) := ⟨⟨0, Nat.pos_of_ne_zero hN0⟩⟩
+  -- For each equilibrium `pts k`, build a disjoint closed ball strictly inside `B³` with local persistence!
+  have hloc : ∀ k : Fin N,
+      ∃ (ρ δ M : ℝ), 0 < ρ ∧ 0 < δ ∧ 0 ≤ M ∧
+        (∀ z ∈ Metric.closedBall (pts k) ρ, sqNorm3 z < 1) ∧
+        (∀ k' : Fin N, k' ≠ k → 3 * ρ ≤ dist (pts k) (pts k')) ∧
+        (∀ i : Fin 3, |coulombKernelGrad b (pts k) i| ≤ M) ∧
+        (∀ z ∈ Metric.closedBall (pts k) ρ, ∀ i l : Fin 3, |coulombKernelHess b z i l| ≤ M) ∧
+        (∀ (E : (Fin 3 → ℝ) → (Fin 3 → ℝ)) (JE : (Fin 3 → ℝ) → Matrix (Fin 3) (Fin 3) ℝ),
+          (∀ z ∈ Metric.closedBall (pts k) ρ, ∀ i l : Fin 3,
+            HasDerivAt (fun s => E (Function.update z l s) i) (JE z i l) (z l)) →
+          (∀ i : Fin 3, |E (pts k) i| ≤ δ) →
+          (∀ z ∈ Metric.closedBall (pts k) ρ, ∀ i l : Fin 3, |JE z i l| ≤ δ) →
+          ∃ u ∈ Metric.closedBall (pts k) ρ,
+            (∀ i : Fin 3, coulombPotentialGrad a w u i + E u i = 0) ∧
+            Matrix.det (coulombPotentialHess a w u + JE u) ≠ 0) := by
+    intro k
+    -- Ball strictly inside `B³`
+    have hcont_sq : Continuous sqNorm3 := isSmoothC2_sqNorm3.cont
+    have hev_lt1 : ∀ᶠ z in nhds (pts k), sqNorm3 z < 1 :=
+      hcont_sq.continuousAt.eventually (Iio_mem_nhds (hpts_lt1 k))
+    rw [Metric.eventually_nhds_iff] at hev_lt1
+    obtain ⟨r_b0, hr_b0_pos, hr_b0⟩ := hev_lt1
+    let r_b : ℝ := r_b0 / 2
+    have hr_b_pos : 0 < r_b := half_pos hr_b0_pos
+    have hball_lt1 : ∀ z ∈ Metric.closedBall (pts k) r_b, sqNorm3 z < 1 := fun z hz =>
+      hr_b0 (lt_of_le_of_lt (Metric.mem_closedBall.mp hz) (half_lt_self hr_b0_pos))
+    -- Separation radius from other equilibria
+    have hsep : ∃ r_sep : ℝ, 0 < r_sep ∧ ∀ k' : Fin N, k' ≠ k → 3 * r_sep ≤ dist (pts k) (pts k') := by
+      let S := Finset.univ.erase k
+      by_cases hS : S.Nonempty
+      · let m := S.inf' hS (fun k' => dist (pts k) (pts k'))
+        have hm_pos : 0 < m := by
+          rw [Finset.lt_inf'_iff]
+          intro k' hk'
+          exact dist_pos.mpr fun h => (Finset.ne_of_mem_erase hk') (hpts_inj h).symm
+        refine ⟨m / 3, by positivity, fun k' hne => ?_⟩
+        have hle : m ≤ dist (pts k) (pts k') := Finset.inf'_le _ (Finset.mem_erase.mpr ⟨hne, Finset.mem_univ _⟩)
+        linarith
+      · refine ⟨1, zero_lt_one, fun k' hne => absurd ⟨k', Finset.mem_erase.mpr ⟨hne, Finset.mem_univ _⟩⟩ hS⟩
+    obtain ⟨r_sep, hr_sep_pos, hr_sep⟩ := hsep
+    let ρ_max : ℝ := min r_b r_sep
+    have hρ_max_pos : 0 < ρ_max := lt_min hr_b_pos hr_sep_pos
+    have hG0 : ∀ i : Fin 3, coulombPotentialGrad a w (pts k) i = 0 := fun i => by
+      rw [← grad3D_coulombPotential a w (hpts_nd k).1.1 i]
+      exact (hpts_nd k).1.2 i
+    have hdet : Matrix.det (coulombPotentialHess a w (pts k)) ≠ 0 := by
+      rw [← hess3D_coulombPotential a w (hpts_nd k).1.1]
+      exact (hpts_nd k).2
+    have hG_deriv : ∀ z ∈ Metric.closedBall (pts k) ρ_max, ∀ i l : Fin 3,
+        HasDerivAt (fun s => coulombPotentialGrad a w (Function.update z l s) i)
+          (coulombPotentialHess a w z i l) (z l) := by
+      intro z hz i l
+      have hz_lt1 : sqNorm3 z < 1 := hball_lt1 z (Metric.closedBall_subset_closedBall (min_le_left _ _) hz)
+      have hne_z : ∀ j : Fin n, z ≠ a j := fun j heq => by rw [heq, ha_S2 j] at hz_lt1; linarith
+      exact hasDerivAt_coulombPotentialGrad a w hne_z i l
+    have hJG_cont : ∀ i l : Fin 3, ContinuousAt (fun z => coulombPotentialHess a w z i l) (pts k) :=
+      fun i l => continuousAt_coulombPotentialHess a w (hpts_nd k).1.1 i l
+    obtain ⟨ρ, hρ_pos, hρ_le_max, δ, hδ_pos, hpers⟩ :=
+      smooth_banach_persistence_local hρ_max_pos hG0 hdet hG_deriv hJG_cont
+    have hρ_lt1 : ∀ z ∈ Metric.closedBall (pts k) ρ, sqNorm3 z < 1 := fun z hz =>
+      hball_lt1 z (Metric.closedBall_subset_closedBall (le_trans hρ_le_max (min_le_left _ _)) hz)
+    have hρ_sep : ∀ k' : Fin N, k' ≠ k → 3 * ρ ≤ dist (pts k) (pts k') := fun k' hne =>
+      le_trans (by linarith [le_trans hρ_le_max (min_le_right r_b r_sep)]) (hr_sep k' hne)
+    -- Compactness bound `M ≥ 0` on `|coulombKernelGrad b (pts k) i|` and `|coulombKernelHess b z i l|`
+    have hcomp : IsCompact (Metric.closedBall (pts k) ρ) := isCompact_closedBall (pts k) ρ
+    have hC2_ex : ∀ i l : Fin 3, ∃ C : ℝ, ∀ z ∈ Metric.closedBall (pts k) ρ,
+        |coulombKernelHess b z i l| ≤ C := fun i l => by
+      have hcont_on : ContinuousOn (fun z => coulombKernelHess b z i l) (Metric.closedBall (pts k) ρ) := by
+        intro z hz
+        have hlt1 := hρ_lt1 z hz
+        have hne_b : z ≠ b := fun heq => by rw [heq, hb_S2] at hlt1; linarith
+        exact (continuousAt_coulombKernelHess hne_b i l).continuousWithinAt
+      obtain ⟨C, hC⟩ := hcomp.exists_bound_of_continuousOn hcont_on
+      exact ⟨C, fun z hz => by simpa [Real.norm_eq_abs] using hC z hz⟩
+    choose C2 hC2 using hC2_ex
+    let M : ℝ := max 0 (max (max |coulombKernelGrad b (pts k) 0|
+        (max |coulombKernelGrad b (pts k) 1| |coulombKernelGrad b (pts k) 2|))
+      (max (max (C2 0 0) (max (C2 0 1) (C2 0 2)))
+           (max (max (C2 1 0) (max (C2 1 1) (C2 1 2)))
+                (max (C2 2 0) (max (C2 2 1) (C2 2 2))))))
+    refine ⟨ρ, δ, M, hρ_pos, hδ_pos, le_max_left _ _, hρ_lt1, hρ_sep, ?_, ?_, hpers⟩
+    · intro i
+      have h1 : |coulombKernelGrad b (pts k) i| ≤ max |coulombKernelGrad b (pts k) 0|
+          (max |coulombKernelGrad b (pts k) 1| |coulombKernelGrad b (pts k) 2|) := by
+        fin_cases i
+        · exact le_max_left _ _
+        · exact le_trans (le_max_left _ _) (le_max_right _ _)
+        · exact le_trans (le_max_right _ _) (le_max_right _ _)
+      exact le_trans h1 (le_trans (le_max_left _ _) (le_max_right _ _))
+    · intro z hz i l
+      have h2 := hC2 i l z hz
+      have hM2 : C2 i l ≤ max (max (C2 0 0) (max (C2 0 1) (C2 0 2)))
+          (max (max (C2 1 0) (max (C2 1 1) (C2 1 2)))
+               (max (C2 2 0) (max (C2 2 1) (C2 2 2)))) := by
+        fin_cases i <;> fin_cases l
+        · exact le_trans (le_max_left _ _) (le_max_left _ _)
+        · exact le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_left _ _))
+        · exact le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_left _ _))
+        · exact le_trans (le_max_left _ _) (le_trans (le_max_left _ _) (le_max_right _ _))
+        · exact le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_trans (le_max_left _ _) (le_max_right _ _)))
+        · exact le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_left _ _) (le_max_right _ _)))
+        · exact le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))
+        · exact le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))
+        · exact le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))
+      exact le_trans h2 (le_trans hM2 (le_trans (le_max_right _ _) (le_max_right _ _)))
+  choose ρ δ M hρ_pos hδ_pos hM_nn hρ_lt1 hρ_sep hM_grad hM_hess hpers using hloc
+  -- Pick ONE global `ε > 0` small enough for all `N` equilibria simultaneously!
+  let ε : ℝ := Finset.univ.inf' Finset.univ_nonempty (fun k : Fin N => δ k / (M k + 1))
+  have hε_pos : 0 < ε := by
+    rw [Finset.lt_inf'_iff]
+    intro k _
+    exact div_pos (hδ_pos k) (by linarith [hM_nn k])
+  have hε_le : ∀ k : Fin N, ε * M k ≤ δ k := fun k => by
+    have hle : ε ≤ δ k / (M k + 1) := Finset.inf'_le _ (Finset.mem_univ k)
+    have hM1_pos : 0 < M k + 1 := by linarith [hM_nn k]
+    have hmul : ε * (M k + 1) ≤ δ k := (le_div_iff₀ hM1_pos).mp hle
+    linarith [hε_pos]
+  let w' : Fin (n + 1) → ℝ := Fin.snoc w ε
+  have hw'_pos : ∀ j : Fin (n + 1), 0 < w' j := fun j =>
+    Fin.lastCases (by simpa [w'] using hε_pos) (fun i => by simpa [w'] using hw_pos i) j
+  let E : (Fin 3 → ℝ) → (Fin 3 → ℝ) := fun z i => ε * coulombKernelGrad b z i
+  let JE : (Fin 3 → ℝ) → Matrix (Fin 3) (Fin 3) ℝ := fun z =>
+    Matrix.of fun i l => ε * coulombKernelHess b z i l
+  have hgrad_snoc : ∀ z i, coulombPotentialGrad a' w' z i = coulombPotentialGrad a w z i + E z i := fun z i => by
+    unfold coulombPotentialGrad
+    rw [Fin.sum_univ_castSucc]
+    simp [a', w', E]
+  have hhess_snoc : ∀ z, coulombPotentialHess a' w' z = coulombPotentialHess a w z + JE z := fun z => by
+    ext i l
+    unfold coulombPotentialHess
+    simp only [Matrix.add_apply, Matrix.of_apply, JE]
+    rw [Fin.sum_univ_castSucc]
+    simp [a', w']
+  have hsol : ∀ k : Fin N,
+      ∃ u ∈ Metric.closedBall (pts k) (ρ k),
+        (∀ i : Fin 3, coulombPotentialGrad a w u i + E u i = 0) ∧
+        Matrix.det (coulombPotentialHess a w u + JE u) ≠ 0 := fun k => by
+    apply hpers k E JE
+    · intro z hz i l
+      have hlt1 := hρ_lt1 k z hz
+      have hne_b : z ≠ b := fun heq => by rw [heq, hb_S2] at hlt1; linarith
+      exact (hasDerivAt_coulombKernelGrad hne_b i l).const_mul ε
+    · intro i
+      dsimp only [E]
+      rw [abs_mul, abs_of_pos hε_pos]
+      exact le_trans (mul_le_mul_of_nonneg_left (hM_grad k i) (le_of_lt hε_pos)) (hε_le k)
+    · intro z hz i l
+      dsimp only [JE]; simp only [Matrix.of_apply]
+      rw [abs_mul, abs_of_pos hε_pos]
+      exact le_trans (mul_le_mul_of_nonneg_left (hM_hess k z hz i l) (le_of_lt hε_pos)) (hε_le k)
+  choose pts' hpts'_mem hpts'_grad hpts'_det using hsol
+  refine ⟨a', w', pts', ha'_S2, ha'_inj, hw'_pos, ?_, ?_, ?_⟩
+  · intro k1 k2 heq
+    by_contra hne
+    have hd1 : dist (pts' k1) (pts k1) ≤ ρ k1 := Metric.mem_closedBall.mp (hpts'_mem k1)
+    have hd2 : dist (pts' k2) (pts k2) ≤ ρ k2 := Metric.mem_closedBall.mp (hpts'_mem k2)
+    have htri : dist (pts k1) (pts k2) ≤ ρ k1 + ρ k2 := by
+      calc dist (pts k1) (pts k2)
+          ≤ dist (pts k1) (pts' k1) + dist (pts' k1) (pts k2) := dist_triangle _ _ _
+        _ = dist (pts' k1) (pts k1) + dist (pts' k2) (pts k2) := by rw [dist_comm (pts k1), heq]
+        _ ≤ ρ k1 + ρ k2 := add_le_add hd1 hd2
+    have hsep1 : 3 * ρ k1 ≤ dist (pts k1) (pts k2) := hρ_sep k1 k2 (Ne.symm hne)
+    have hsep2 : 3 * ρ k2 ≤ dist (pts k1) (pts k2) := by
+      rw [dist_comm]; exact hρ_sep k2 k1 hne
+    linarith [hρ_pos k1, hρ_pos k2]
+  · intro k; exact hρ_lt1 k (pts' k) (hpts'_mem k)
+  · intro k
+    have hlt1 : sqNorm3 (pts' k) < 1 := hρ_lt1 k (pts' k) (hpts'_mem k)
+    have hne' : ∀ j : Fin (n + 1), pts' k ≠ a' j := fun j heq => by
+      rw [heq, ha'_S2 j] at hlt1; linarith
+    refine ⟨⟨hne', fun i => ?_⟩, ?_⟩
+    · rw [grad3D_coulombPotential a' w' hne' i, hgrad_snoc]
+      exact hpts'_grad k i
+    · rw [hess3D_coulombPotential a' w' hne', hhess_snoc]
+      exact hpts'_det k
+
+/-- **Iterated Positive-`S²` Monotonicity Theorem**:
+    For every `m ≤ n`, `HasPositiveS2Equilibria m N → HasPositiveS2Equilibria n N`. -/
+theorem coulomb_add_charges_monotonicity {m n N : ℕ} (hmn : m ≤ n)
+    (h : HasPositiveS2Equilibria m N) : HasPositiveS2Equilibria n N := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hmn
+  clear hmn
+  induction k with
+  | zero => simpa using h
+  | succ k ih => exact coulomb_add_one_charge_monotonicity ih
+
+/-- **All-`n` Positive-`S²` 3D Coulomb Existence Theorem**:
+    For EVERY integer `n ≥ 8`, there exist `n` pairwise distinct strictly positive point charges
+    on `S²` whose literal 3D Coulomb potential admits `critCount (maxDegree n)` pairwise distinct
+    strictly nondegenerate equilibria inside the open unit ball `B³`. -/
+theorem coulomb_positive_s2_equilibria_all_n (n : ℕ) (hn : 8 ≤ n) :
+    HasPositiveS2Equilibria n (critCount (maxDegree n)) := by
+  obtain ⟨hD3, hle, _⟩ := maxDegree_spec n hn
+  exact coulomb_add_charges_monotonicity hle (coulomb_positive_s2_equilibria (maxDegree n) hD3)
+
+/-- Lower bound on `M^+_{S²}(n) = maxPositiveS2Equilibria n` in `ℕ∞` for every `n ≥ 8`. -/
+theorem maxPositiveS2Equilibria_ge (n : ℕ) (hn : 8 ≤ n) :
+    (critCount (maxDegree n) : ENat) ≤ maxPositiveS2Equilibria n :=
+  le_iSup₂_of_le (critCount (maxDegree n)) (coulomb_positive_s2_equilibria_all_n n hn) le_rfl
+
+/-- **Headline All-`n` Asymptotic Theorem (Positive Charges on `S²`)**:
+    Combines exact realization for every `D ≥ 3`, monotonicity to every integer `n ≥ 8`,
+    the lower bound on `M^+_{S²}(n)` in `ℕ∞`, the exact all-`n` `n^{3/2}` asymptotic constant
+    `2√2 / 3`, and the quantitative comparisons against `10n` (`D ≥ 21`) and Kintali's constant
+    (`> 2621×`). -/
+theorem coulomb_positive_s2_main_theorem :
+    (∀ D : ℕ, 3 ≤ D → HasPositiveS2Equilibria (chargeCount D) (critCount D)) ∧
+    (∀ n : ℕ, 8 ≤ n → HasPositiveS2Equilibria n (critCount (maxDegree n))) ∧
+    (∀ n : ℕ, 8 ≤ n → (critCount (maxDegree n) : ENat) ≤ maxPositiveS2Equilibria n) ∧
+    Filter.Tendsto (fun n : ℕ => (critCount (maxDegree n) : ℝ) / ((n : ℝ) ^ ((3 : ℝ) / 2)))
+      Filter.atTop (nhds (2 * Real.sqrt 2 / 3)) ∧
+    (∀ D : ℕ, 21 ≤ D → critCount D > 10 * chargeCount D) ∧
+    2 * Real.sqrt 2 / 3 > 2621 * (3596 / 10000000 : ℝ) :=
+  ⟨coulomb_positive_s2_equilibria,
+   coulomb_positive_s2_equilibria_all_n,
+   maxPositiveS2Equilibria_ge,
+   asymptotic_constant_all_n_tendsto,
+   beats_linear_10n_all_ge_21,
+   beats_kintali_by_2621x⟩
 
 end MaxwellPositive
